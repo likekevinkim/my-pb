@@ -41,7 +41,7 @@ class MyPBApp extends StatelessWidget {
 }
 
 //
-// 🔥 AUTH GATE (완전 안전)
+// 🔥 AUTH GATE (실시간 세션 감지)
 //
 class AuthGate extends StatelessWidget {
   const AuthGate({super.key});
@@ -51,13 +51,13 @@ class AuthGate extends StatelessWidget {
     return StreamBuilder<AuthState>(
       stream: Supabase.instance.client.auth.onAuthStateChange,
       builder: (context, snapshot) {
-        final session = Supabase.instance.client.auth.currentSession;
-        final user = session?.user;
+        // 현재 세션 유저 가져오기
+        final user = Supabase.instance.client.auth.currentUser;
 
-        debugPrint("🟢 session: $session");
-        debugPrint("🟢 user: ${user?.email}");
+        debugPrint("🔍 AuthGate 감지 - 세션 유저: ${user?.email}");
 
-        return MainNavigation(userEmail: user?.email ?? "");
+        // 세션이 있든 없든 일단 네비게이션으로 보냄 (안에서 이메일 유무로 판단)
+        return MainNavigation(userEmail: user?.email);
       },
     );
   }
@@ -80,23 +80,23 @@ class _MainNavigationState extends State<MainNavigation> {
   Map<String, dynamic>? _selectedClub;
 
   //
-  // 🔥 SAFE EMAIL (핵심 수정)
+  // 🔥 SAFE EMAIL 로직 수정
   //
   String get effectiveEmail {
-    final session = Supabase.instance.client.auth.currentSession;
-
-    final email = session?.user.email;
-
-    if (email != null && email.isNotEmpty) {
-      return email;
+    // 1. 현재 세션에서 이메일 확인
+    final currentUser = Supabase.instance.client.auth.currentUser;
+    if (currentUser?.email != null) {
+      return currentUser!.email!;
     }
-
+    // 2. 세션에 없으면 생성자에서 받은 이메일 반환 (둘 다 없으면 빈 문자열)
     return widget.userEmail ?? "";
   }
 
   void _onItemTapped(int index) {
+    // 현재 세션이 있는지 실시간 확인
     final isLogin = Supabase.instance.client.auth.currentSession != null;
 
+    // 홈(0)은 로그인 없이 가능, 나머지는 로그인 체크
     if (index != 0 && !isLogin) {
       _showLoginGuideDialog();
       return;
@@ -119,14 +119,24 @@ class _MainNavigationState extends State<MainNavigation> {
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: const Color(0xFF1C1C1C),
-        title: const Text("로그인 필요", style: TextStyle(color: Color(0xFFC0FF00))),
-        content: const Text("로그인이 필요합니다."),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+        title: const Text(
+          "로그인 필요",
+          style: TextStyle(
+            color: Color(0xFFC0FF00),
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        content: const Text("로그인하시면 모든 기능을 이용할 수 있습니다."),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text("닫기"),
+            child: const Text("닫기", style: TextStyle(color: Colors.white54)),
           ),
           ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFC0FF00),
+            ),
             onPressed: () {
               Navigator.pop(context);
               Navigator.push(
@@ -134,7 +144,13 @@ class _MainNavigationState extends State<MainNavigation> {
                 MaterialPageRoute(builder: (_) => const SignupScreen()),
               );
             },
-            child: const Text("로그인"),
+            child: const Text(
+              "로그인/가입",
+              style: TextStyle(
+                color: Colors.black,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
           ),
         ],
       ),
@@ -143,32 +159,20 @@ class _MainNavigationState extends State<MainNavigation> {
 
   @override
   Widget build(BuildContext context) {
-    debugPrint("✅ effectiveEmail: $effectiveEmail");
+    final email = effectiveEmail;
+    debugPrint("✅ 현재 effectiveEmail: '$email'");
 
-    //
-    // 🔥 하얀 화면 방지 핵심
-    //
-    if (effectiveEmail.trim().isEmpty) {
-      return const Scaffold(
-        body: Center(
-          child: Text(
-            "로그인 정보를 불러오는 중...",
-            style: TextStyle(color: Colors.white),
-          ),
-        ),
-      );
-    }
+    // 🔥 [중요 수정] 하얀 화면 방지 로직 제거
+    // 이메일이 없어도(비로그인) 홈 화면은 보여줘야 하므로 무조건 Scaffold를 리턴합니다.
 
     Widget currentBody;
 
-    //
-    // 클럽 상세
-    //
+    // 클럽 상세 화면 모드
     if (_selectedIndex == 1 && _selectedClub != null) {
       currentBody = ClubDetailScreen(
-        club: _selectedClub ?? {},
-        userEmail: effectiveEmail,
-        isAdmin: (_selectedClub?['creator_email'] ?? '') == effectiveEmail,
+        club: _selectedClub!,
+        userEmail: email,
+        isAdmin: (_selectedClub?['creator_email'] ?? '') == email,
         onBack: () {
           setState(() {
             _selectedClub = null;
@@ -176,12 +180,16 @@ class _MainNavigationState extends State<MainNavigation> {
         },
       );
     } else {
-      final screens = [
-        HomeScreen(userEmail: effectiveEmail),
-        ClubScreen(userEmail: effectiveEmail, onEnterClub: _enterClub),
-        RunningScreen(userEmail: effectiveEmail),
-        CommunityScreen(userEmail: effectiveEmail),
-        ProfileScreen(userEmail: effectiveEmail),
+      // 일반 탭 모드
+      final List<Widget> screens = [
+        HomeScreen(userEmail: email.isEmpty ? null : email),
+        ClubScreen(
+          userEmail: email.isEmpty ? null : email,
+          onEnterClub: _enterClub,
+        ),
+        RunningScreen(userEmail: email.isEmpty ? null : email),
+        CommunityScreen(userEmail: email.isEmpty ? null : email),
+        ProfileScreen(userEmail: email.isEmpty ? null : email),
       ];
 
       currentBody = IndexedStack(index: _selectedIndex, children: screens);
@@ -197,7 +205,7 @@ class _MainNavigationState extends State<MainNavigation> {
         selectedItemColor: const Color(0xFFC0FF00),
         unselectedItemColor: Colors.grey,
         items: const [
-          BottomNavigationBarItem(icon: Icon(Icons.home), label: '홈'),
+          BottomNavigationBarItem(icon: Icon(Icons.home_filled), label: '홈'),
           BottomNavigationBarItem(icon: Icon(Icons.group), label: '클럽'),
           BottomNavigationBarItem(
             icon: Icon(Icons.directions_run),
