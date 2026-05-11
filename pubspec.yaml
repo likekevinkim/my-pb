@@ -1,0 +1,39 @@
+name: my_pb
+description: "A new Flutter project."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.11.5
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.9
+  supabase_flutter: ^2.12.4
+  image_picker: ^1.1.2
+  geolocator: ^14.0.2
+  google_maps_flutter: ^2.17.0
+  flutter_map: ^8.3.0
+  latlong2: ^0.9.1
+  fl_chart: ^1.2.0
+  http: ^1.6.0
+  geocoding: ^4.0.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/fonts/
+  # ⚠️ 폰트 설정: assets/fonts 폴더 내 파일명과 확장자(.otf 또는 .ttf)를 꼭 확인하세요!
+  fonts:
+    - family: Pretendard
+      fonts:
+        - asset: assets/fonts/Pretendard-Regular.otf
+        - asset: assets/fonts/Pretendard-Bold.otf
+          weight: 700
